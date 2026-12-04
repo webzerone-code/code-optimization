@@ -8,14 +8,14 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#overview" aria-label="Stakflow home"><span class="brand-mark">S</span> stakflow</a>
-    <button class="menu-toggle" id="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+    <div class="logo"><a class="brand" href="#overview" aria-label="Stakflow home"><span class="brand-mark">S</span> stakflow</a></div>
     <nav class="nav" id="main-nav">
       <a class="active" href="#overview">Overview</a>
       <a href="#positions">My positions</a>
       <a href="#activity">Activity</a>
     </nav>
     <div class="wallet-chip"><span class="status-dot"></span> 0x84…29a1</div>
+    <button class="menu-toggle" id="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
   </header>
 
   <main class="container" id="overview">
@@ -43,6 +43,7 @@
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="src/data.js"></script>
+  <script src="src/purify.js"></script>
   <script src="src/app.js"></script>
 </body>
 </html>

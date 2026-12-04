@@ -1,31 +1,101 @@
 (function () {
-  const positions = window.stakflowData.positions;
-  const activity = window.stakflowData.activity;
+  const positions = Array.isArray(window.stakflowData?.positions) ? window.stakflowData.positions : [];
+  const activity = Array.isArray(window.stakflowData?.activity) ? window.stakflowData?.activity : [];
   const body = document.getElementById("positions-body");
   const networkFilter = document.getElementById("network-filter");
   const searchInput = document.getElementById("position-search");
   const toast = document.getElementById("toast");
 
+  if(!body)
+  {
+    console.error("body is empty");
+    return;
+  }
+  if(!networkFilter)
+  {
+    console.error("networkFilter is empty");
+    return;
+  }
+  if(!searchInput)
+  {
+    console.error("searchInput is empty");
+    return;
+  }
+  if(!toast)
+  {
+    console.error("toast is empty");
+    return;
+  }
+
+  function validatePositions()
+  {
+    return positions.map((position) => {
+
+      const symbol = DOMPurify.sanitize(typeof position?.symbol === "string" && position.symbol.trim().length > 2  ? position.symbol.trim() : '?');
+      const asset = DOMPurify.sanitize(position?.asset ?? "")
+      const amount = typeof position?.amount === "number" && Number.isFinite(position?.amount) ? position.amount : 0;
+      const network = DOMPurify.sanitize(  position?.network ?? "");
+      const priceUsd = typeof position?.priceUsd === "number" && Number.isFinite(position?.priceUsd) ? position.priceUsd : 0;
+      const apy = typeof position?.apy=== "number" && Number.isFinite(position?.apy) ? position?.apy : 0;
+      const rewardsUsd =  typeof position?.rewardsUsd=== "number" && Number.isFinite(position?.rewardsUsd) ? position?.rewardsUsd : 0;
+      const status = DOMPurify.sanitize(position?.status ?? "");
+      const id = DOMPurify.sanitize(position?.id ?? "");
+      return (
+          {
+            id: id, asset: asset, symbol: symbol, network: network, amount: amount, priceUsd: priceUsd, apy: apy, rewardsUsd: rewardsUsd, status: status
+          }
+      )
+    })
+  }
+
+  function validateActivity()
+  {
+    return activity.map((item) => {
+      const id = DOMPurify.sanitize(item?.id ?? "");
+      const title = DOMPurify.sanitize(item?.title ?? "Unknown activity");
+      const detail = DOMPurify.sanitize(item?.detail ?? "");
+      const amount = DOMPurify.sanitize(item?.amount ?? "");
+
+      const date = new Date(DOMPurify.sanitize(item?.date));
+      const formattedDate = Number.isNaN(date.getTime())
+          ? "Unknown date"
+          : date.toLocaleDateString();
+
+      const type = DOMPurify.sanitize(item?.type ?? "");
+      return (
+          { id: id, title: title, detail: detail, date: formattedDate, amount: amount, type: type }
+      )
+    })
+  }
+
+  const purified_positions = validatePositions();
+  const purified_activities = validateActivity();
   const money = (value) => new Intl.NumberFormat("en-US", {
     style: "currency", currency: "USD", minimumFractionDigits: 2
   }).format(value);
 
   function renderSummary() {
-    const totalStaked = positions.reduce((sum, position) => sum + position.amount * position.priceUsd, 0);
-    const totalRewards = positions.reduce((sum, position) => sum + position.rewardsUsd, 0);
-    const averageApy = positions.reduce((sum, position) => sum + position.apy, 0) / positions.length;
+    const totalStaked = purified_positions.reduce((sum, position) => sum + position.amount * position.priceUsd, 0);
+    const totalRewards = purified_positions.reduce((sum, position) => sum + position.rewardsUsd, 0);
+    const averageApy = purified_positions.length ? purified_positions.reduce((sum, position) => sum + position.apy, 0) / purified_positions.length : 0;
 
-    document.getElementById("total-staked").textContent = money(totalStaked);
-    document.getElementById("total-rewards").textContent = money(totalRewards);
-    document.getElementById("average-apy").textContent = `${averageApy.toFixed(2)}%`;
+    const total_stack = document.getElementById("total-staked")
+    if(total_stack)
+      total_stack.textContent = money(totalStaked);
+    const total_rewards =  document.getElementById("total-rewards")
+    if(total_rewards)
+      total_rewards.textContent = money(totalRewards);
+    const average_apy = document.getElementById("average-apy")
+    if(average_apy)
+      average_apy.textContent = `${averageApy.toFixed(2)}%`;
   }
 
   function renderPositions() {
     const network = networkFilter.value;
-    const query = searchInput.value.trim();
-    const filtered = positions.filter((position) => {
+    const query = searchInput.value.toLowerCase().trim();
+    const filtered = purified_positions.filter((position) => {
       const matchesNetwork = network === "all" || position.network === network;
-      const matchesSearch = position.asset.includes(query) || position.symbol.includes(query);
+      const matchesSearch = position.asset.toLowerCase().includes(query) || position.symbol.toLowerCase().includes(query);
       return matchesNetwork && matchesSearch;
     });
 
@@ -41,13 +111,17 @@
       </tr>
     `).join("");
 
-    document.getElementById("empty-state").hidden = filtered.length > 0;
+    const empty_state =  document.getElementById("empty-state")
+    if(empty_state)
+      document.getElementById("empty-state").hidden = filtered.length > 0;
   }
 
   function renderActivity() {
-    document.getElementById("activity-list").innerHTML = activity.map((item) => `
+    const activity_list = document.getElementById("activity-list")
+    if(activity_list)
+      activity_list.innerHTML = purified_activities.map((item) => `
       <div class="activity-item"><span class="activity-icon">${item.type === "reward" ? "↗" : item.type === "unstake" ? "↘" : "+"}</span>
-        <div class="activity-copy"><strong>${item.title}</strong><small>${item.detail} · ${new Date(item.date).toLocaleDateString()}</small></div>
+        <div class="activity-copy"><strong>${item.title}</strong><small>${item.detail} · ${item.date}</small></div>
         <span class="activity-amount">${item.amount}</span>
       </div>
     `).join("");
@@ -62,7 +136,7 @@
   body.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-action]");
     if (!button) return;
-    const position = positions.find((item) => item.id === button.dataset.id);
+    const position = purified_positions.find((item) => item.id === button.dataset.id);
     if (!position) return;
     position.status = "Unstaking";
     showToast(`Unstaking requested for ${position.asset}.`);
@@ -71,10 +145,15 @@
 
   networkFilter.addEventListener("change", renderPositions);
   searchInput.addEventListener("input", renderPositions);
-  document.getElementById("stake-button").addEventListener("click", () => showToast("Stake flow is not part of this demo."));
-  document.getElementById("menu-toggle").addEventListener("click", () => {
-    document.getElementById("main-nav").classList.toggle("open");
-  });
+  const stake_button =  document.getElementById("stake-button")
+  if(stake_button)
+    stake_button.addEventListener("click", () => showToast("Stake flow is not part of this demo."));
+  const menu_toggle =  document.getElementById("menu-toggle")
+  const main_nav =  document.getElementById("main-nav")
+  if(menu_toggle && main_nav)
+    menu_toggle.addEventListener("click", () => {
+      main_nav.classList.toggle("open");
+    });
 
   renderSummary();
   renderPositions();
